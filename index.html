@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bagh-Chal (बाग चाल) - Elite AI Studio</title>
+    <style>
+        :root {
+            --bg-main: #f8fafc;
+            --bg-panel: #ffffff;
+            --bg-card: #f1f5f9;
+            --border: #cbd5e1;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --accent-tiger: #f97316; 
+            --accent-goat: #3b82f6;  
+            --accent-highlight: #10b981; 
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 15px;
+        }
+
+        h1 {
+            margin: 0 0 4px 0;
+            font-size: 30px;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+        }
+
+        .game-container {
+            display: grid;
+            grid-template-columns: 1fr 340px;
+            gap: 30px;
+            width: 100%;
+            max-width: 1100px;
+        }
+
+        @media (max-width: 980px) {
+            .game-container { grid-template-columns: 1fr; max-width: 600px; }
+        }
+
+        .board-wrapper {
+            background: var(--bg-panel);
+            border: 2px solid var(--border);
+            border-radius: 24px;
+            padding: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.04);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        canvas {
+            display: block;
+            cursor: pointer;
+        }
+
+        .sidebar {
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.03);
+            height: fit-content;
+        }
+
+        .dashboard-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            padding: 12px 16px;
+            border-radius: 12px;
+        }
+
+        .card-label {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+            font-weight: 700;
+        }
+
+        .card-value {
+            font-size: 20px;
+            font-weight: 900;
+        }
+
+        .turn-goat { color: var(--accent-goat); }
+        .turn-tiger { color: var(--accent-tiger); }
+
+        .inventory-row {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 6px;
+            font-family: monospace;
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        select {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px;
+            color: var(--text-main);
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 700;
+            width: 100%;
+            cursor: pointer;
+        }
+
+        /* Scrolling Move History Ledger Log */
+        .move-ledger {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px;
+            height: 90px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .ledger-line {
+            color: var(--text-main);
+            border-bottom: 1px solid rgba(0,0,0,0.02);
+            padding-bottom: 2px;
+        }
+
+        .btn-restart {
+            background: #1e293b;
+            color: #fff;
+            border: none;
+            padding: 14px;
+            border-radius: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            transition: background 0.2s;
+            text-align: center;
+            font-size: 12px;
+        }
+        .btn-restart:hover { background: #0f172a; }
+
+        #gameMessage {
+            font-size: 15px;
+            font-weight: 800;
+            color: #ef4444;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Bagh-Chal (बाग चाल)</h1>
+    </header>
+
+    <div class="game-container">
+        <div class="board-wrapper">
+            <canvas id="boardCanvas" width="600" height="600"></canvas>
+        </div>
+
+        <div class="sidebar">
+            <div style="display:flex; flex-direction:column; gap:6px;">
+                <label class="card-label">Opponent Engine Profile</label>
+                <select id="gameModeSelect">
+                    <option value="LOCAL">Local Pass & Play (PvP)</option>
+                    <option value="AI_TIGER">Play Goats vs Computer Tiger AI</option>
+                    <option value="AI_GOAT">Play Tigers vs Computer Goat AI</option>
+                </select>
+            </div>
+
+            <div class="dashboard-card">
+                <div class="card-label">Active Turn</div>
+                <div class="card-value turn-goat" id="lblTurn">Goats (Placing)</div>
+            </div>
+
+            <div class="dashboard-card">
+                <div class="card-label">Telemetry Diagnostics Matrix</div>
+                <div class="inventory-row"><span>Goats Unplaced:</span><span id="goatsUnplaced">20</span></div>
+                <div class="inventory-row"><span>Goats Captured:</span><span style="color:#ef4444;" id="goatsCaptured">0 / 5</span></div>
+                <div class="inventory-row"><span>Tigers Cornered:</span><span style="color:var(--accent-orange);" id="lblTigersCornered">0 / 4</span></div>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:6px;">
+                <label class="card-label">Move Transaction Ledger</label>
+                <div class="move-ledger" id="ledgerBox">
+                    <div class="ledger-line" style="color:var(--text-muted); font-style:italic;">Awaiting initial hand deal move deployment...</div>
+                </div>
+            </div>
+
+            <div id="gameMessage">Goats Win!</div>
+            
+            <button class="btn-restart" onclick="resetGameEngine()">Reset Board</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("boardCanvas");
+        const ctx = canvas.getContext("2d");
+
+        const lblTurn = document.getElementById("lblTurn");
+        const goatsUnplaced = document.getElementById("goatsUnplaced");
+        const goatsCaptured = document.getElementById("goatsCaptured");
+        const lblTigersCornered = document.getElementById("lblTigersCornered");
+        const ledgerBox = document.getElementById("ledgerBox");
+        const gameMessage = document.getElementById("gameMessage");
+        const gameModeSelect = document.getElementById("gameModeSelect");
+
+        const boardSize = 5; 
+        const padding = 50;
+        const spacing = 125; 
+        const pieceRadius = 24; 
+
+        let board = []; 
+        let unplacedGoats = 20;
+        let capturedGoats = 0;
+        let turn = 'G'; 
+        let selectedPiece = null; 
+        let matchOver = false;
+        let totalMovesCounter = 0;
+
+        function initializeBoardState() {
+            board = Array.from({ length: boardSize }, () => new Array(boardSize).fill(null));
+            
+            board[0][0] = 'T'; board[0][4] = 'T';
+            board[4][0] = 'T'; board[4][4] = 'T';
+
+            unplacedGoats = 20; capturedGoats = 0; totalMovesCounter = 0;
+            turn = 'G'; selectedPiece = null; matchOver = false;
+
+            ledgerBox.innerHTML = '<div class="ledger-line" style="color:var(--text-muted); font-style:italic;">Awaiting initial hand deal move deployment...</div>';
+            gameMessage.style.display = "none";
+            
+            updateDashboardTelemetry();
+            renderMainBoard();
+        }
+
+        function updateDashboardTelemetry() {
+            goatsUnplaced.innerText = unplacedGoats;
+            goatsCaptured.innerText = `${capturedGoats} / 5`;
+
+            // Calculate exact trapped score metrics arrays
+            let trappedTigersCount = 0;
+            for(let r=0; r<boardSize; r++) {
+                for(let c=0; c<boardSize; c++) {
+                    if (board[r][c] === 'T' && !checkIfPieceHasAnyValidMove(r, c, 'T')) {
+                        trappedTigersCount++;
+                    }
+                }
+            }
+            lblTigersCornered.innerText = `${trappedTigersCount} / 4`;
+
+            if (matchOver) return;
+
+            if (turn === 'G') {
+                lblTurn.innerText = unplacedGoats > 0 ? "Goats (Placing)" : "Goats (Moving)";
+                lblTurn.className = "card-value turn-goat";
+            } else {
+                lblTurn.innerText = "Tigers (Hunting)";
+                lblTurn.className = "card-value turn-tiger";
+            }
+        }
+
+        function hasDiagonalLineConnection(r, c) {
+            return (r + c) % 2 === 0;
+        }
+
+        function isLegalMove(fromR, fromC, toR, toC, pieceType) {
+            if (toR < 0 || toR >= boardSize || toC < 0 || toC >= boardSize) return false;
+            if (board[toR][toC] !== null) return false; 
+
+            let deltaR = toR - fromR; let deltaC = toC - fromC;
+            let absDeltaR = Math.abs(deltaR); let absDeltaC = Math.abs(deltaC);
+
+            if (deltaR !== 0 && deltaC !== 0 && !hasDiagonalLineConnection(fromR, fromC)) return false;
+
+            if (absDeltaR <= 1 && absDeltaC <= 1) return true;
+
+            // Capture jumps math routing overrides (Tiger Specific)
+            if (pieceType === 'T' && ((absDeltaR === 2 && deltaC === 0) || (absDeltaC === 2 && deltaR === 0) || (absDeltaR === 2 && absDeltaC === 2))) {
+                if (absDeltaR === 2 && absDeltaC === 2 && !hasDiagonalLineConnection(fromR, fromC)) return false;
+                let middleRow = fromR + deltaR / 2;
+                let middleCol = fromC + deltaC / 2;
+                return board[middleRow][middleCol] === 'G';
+            }
+
+            return false;
+        }
+
+        function checkIfPieceHasAnyValidMove(r, c, pieceType) {
+            for (let dr = -2; dr <= 2; dr++) {
+                for (let dc = -2; dc <= 2; dc++) {
+                    if (isLegalMove(r, c, r + dr, c + dc, pieceType)) return true;
+                }
+            }
+            return false;
+        }
+
+        function appendLineToLedgerHistoryLog(msgText) {
+            totalMovesCounter++;
+            if (totalMovesCounter === 1) ledgerBox.innerHTML = '';
+            
+            const line = document.createElement('div');
+            line.className = "ledger-line";
+            line.innerText = `#${totalMovesCounter}. ${msgText}`;
+            ledgerBox.appendChild(line);
+            ledgerBox.scrollTop = ledgerBox.scrollHeight;
+        }
+
+        function verifyWinningConditions() {
+            if (capturedGoats >= 5) {
+                endGameMatch("Tigers Win! (Goats Extinct)");
+                return;
+            }
+
+            let tigerHasMoves = false;
+            for (let r = 0; r < boardSize; r++) {
+                for (let c = 0; c < boardSize; c++) {
+                    if (board[r][c] === 'T' && checkIfPieceHasAnyValidMove(r, c, 'T')) {
+                        tigerHasMoves = true;
+                    }
+                }
+            }
+
+            if (!tigerHasMoves) {
+                endGameMatch("Goats Win! (Tigers Trapped)");
+            }
+        }
+
+        function endGameMatch(wordingOutcome) {
+            matchOver = true;
+            gameMessage.innerText = wordingOutcome;
+            gameMessage.style.display = "block";
+            lblTurn.innerText = "Game Over";
+            lblTurn.className = "card-value";
+        }
+
+        // --- PROCEDURAL RECURSIVE HEURISTIC ARTIFICIAL INTELLIGENCE OPPONENT ---
+        function executeHeuristicAIComputationTurn() {
+            if (matchOver) return;
+
+            let validAIMovesList = [];
+
+            // Compile complete possibilities map scan array loops
+            if (turn === 'G' && unplacedGoats > 0) {
+                // Evaluation for placement scenarios options bounds
+                for(let r=0; r<boardSize; r++) {
+                    for(let c=0; c<boardSize; c++) {
+                        if (board[r][c] === null) validAIMovesList.push({ action: 'PLACE', r, c });
+                    }
+                }
+            } else {
+                // Evaluation loop mappings parameters parsing for shifts or jumps options elements
+                for(let r=0; r<boardSize; r++) {
+                    for(let c=0; c<boardSize; c++) {
+                        if (board[r][c] === turn) {
+                            for(let dr=-2; dr<=2; dr++) {
+                                for(let dc=-2; dc<=2; dc++) {
+                                    if (isLegalMove(r, c, r+dr, c+dc, turn)) {
+                                        validAIMovesList.push({ action: 'MOVE', fromR: r, fromC: c, toR: r+dr, toC: c+dc });
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (validAIMovesList.length === 0) return;
+
+            // Heuristic Scoring Sort logic parameters mappings
+            // Prioritize Tiger capture jumps over normal spatial walk adjustments routines
+            let selectedAIMove = null;
+            if (turn === 'T') {
+                let captureJumps = validAIMovesList.filter(m => m.action === 'MOVE' && (Math.abs(m.toR - m.fromR) === 2 || Math.abs(m.toC - m.fromC) === 2));
+                selectedAIMove = captureJumps.length > 0 ? captureJumps[Math.floor(Math.random() * captureJumps.length)] : validAIMovesList[Math.floor(Math.random() * validAIMovesList.length)];
+            } else {
+                selectedAIMove = validAIMovesList[Math.floor(Math.random() * validAIMovesList.length)];
+            }
+
+            // Execute evaluated action payload block rules
+            if (selectedAIMove.action === 'PLACE') {
+                board[selectedAIMove.r][selectedAIMove.c] = 'G';
+                unplacedGoats--;
+                appendLineToLedgerHistoryLog(`AI Goat Placed at (${selectedAIMove.c}, ${selectedAIMove.r})`);
+            } else {
+                if (turn === 'T' && (Math.abs(selectedAIMove.toR - selectedAIMove.fromR) === 2 || Math.abs(selectedAIMove.toC - selectedAIMove.fromC) === 2)) {
+                    let midR = selectedAIMove.fromR + (selectedAIMove.toR - selectedAIMove.fromR) / 2;
+                    let midC = selectedAIMove.fromC + (selectedAIMove.toC - selectedAIMove.fromC) / 2;
+                    board[midR][midC] = null;
+                    capturedGoats++;
+                    appendLineToLedgerHistoryLog(`AI Tiger hunted Goat at (${midC}, ${midR})`);
+                } else {
+                    appendLineToLedgerHistoryLog(`AI ${turn === 'G' ? 'Goat' : 'Tiger'} moved to (${selectedAIMove.toC}, ${selectedAIMove.toR})`);
+                }
+                board[selectedAIMove.toR][selectedAIMove.toC] = turn;
+                board[selectedAIMove.fromR][selectedAIMove.fromC] = null;
+            }
+
+            turn = (turn === 'G') ? 'T' : 'G';
+            updateDashboardTelemetry();
+            verifyWinningConditions();
+            renderMainBoard();
+
+            // Handle chaining double AI loops logic safely if required by user profiles configurations
+            triggerAICheckRouting();
+        }
+
+        function triggerAICheckRouting() {
+            if (matchOver) return;
+            const mode = gameModeSelect.value;
+            if ((mode === "AI_TIGER" && turn === 'T') || (mode === "AI_GOAT" && turn === 'G')) {
+                setTimeout(executeHeuristicAIComputationTurn, 600); // 600ms latency simulation delay look natural
+            }
+        }
+
+        function handleBoardInteraction(e) {
+            if (matchOver) return;
+            
+            // Lock inputs interface layer if user clicks while background AI threads processing calculations paths
+            const mode = gameModeSelect.value;
+            if ((mode === "AI_TIGER" && turn === 'T') || (mode === "AI_GOAT" && turn === 'G')) return;
+
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+
+            let clickedCol = Math.round((mouseX - padding) / spacing);
+            let clickedRow = Math.round((mouseY - padding) / spacing);
+
+            if (clickedRow < 0 || clickedRow >= boardSize || clickedCol < 0 || clickedCol >= boardSize) return;
+
+            if (turn === 'G' && unplacedGoats > 0) {
+                if (board[clickedRow][clickedCol] === null) {
+                    board[clickedRow][clickedCol] = 'G';
+                    unplacedGoats--;
+                    appendLineToLedgerHistoryLog(`Goat placed at (${clickedCol}, ${clickedRow})`);
+                    turn = 'T';
+                    updateDashboardTelemetry();
+                    verifyWinningConditions();
+                    renderMainBoard();
+                    triggerAICheckRouting();
+                }
+                return;
+            }
+
+            let currentTargetValue = board[clickedRow][clickedCol];
+
+            if (selectedPiece === null) {
+                if (currentTargetValue === turn) {
+                    selectedPiece = { r: clickedRow, c: clickedCol };
+                    renderMainBoard();
+                }
+            } else {
+                if (currentTargetValue === turn) {
+                    selectedPiece = { r: clickedRow, c: clickedCol };
+                    renderMainBoard();
+                    return;
+                }
+
+                if (isLegalMove(selectedPiece.r, selectedPiece.c, clickedRow, clickedCol, turn)) {
+                    if (turn === 'T' && (Math.abs(clickedRow - selectedPiece.r) === 2 || Math.abs(clickedCol - selectedPiece.c) === 2)) {
+                        let midR = selectedPiece.r + (clickedRow - selectedPiece.r) / 2;
+                        let midC = selectedPiece.c + (clickedCol - selectedPiece.c) / 2;
+                        board[midR][midC] = null; 
+                        capturedGoats++;
+                        appendLineToLedgerHistoryLog(`Tiger jumped to (${clickedCol}, ${clickedRow}) capturing Goat`);
+                    } else {
+                        appendLineToLedgerHistoryLog(`${turn === 'G' ? 'Goat' : 'Tiger'} moved to (${clickedCol}, ${clickedRow})`);
+                    }
+
+                    board[clickedRow][clickedCol] = turn;
+                    board[selectedPiece.r][selectedPiece.c] = null;
+                    
+                    selectedPiece = null;
+                    turn = (turn === 'G') ? 'T' : 'G';
+                    
+                    updateDashboardTelemetry();
+                    verifyWinningConditions();
+                    renderMainBoard();
+                    triggerAICheckRouting();
+                } else {
+                    selectedPiece = null;
+                    renderMainBoard();
+                }
+            }
+        }
+
+        // --- MASTER VECTOR GRAPHICS RENDER FIELD LOOPS ---
+        function renderMainBoard() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 1. Draw Core Web Grid Geometry
+            ctx.strokeStyle = "var(--border)";
+            ctx.lineWidth = 4;
+
+            for (let i = 0; i < boardSize; i++) {
+                let pos = padding + i * spacing;
+                ctx.beginPath(); ctx.moveTo(padding, pos); ctx.lineTo(canvas.width - padding, pos); ctx.stroke(); 
+                ctx.beginPath(); ctx.moveTo(pos, padding); ctx.lineTo(pos, canvas.height - padding); ctx.stroke(); 
+            }
+
+            ctx.beginPath();
+            ctx.moveTo(padding, padding); ctx.lineTo(canvas.width - padding, canvas.height - padding);
+            ctx.moveTo(canvas.width - padding, padding); ctx.lineTo(padding, canvas.height - padding);
+            
+            ctx.moveTo(padding + 2 * spacing, padding);
+            ctx.lineTo(canvas.width - padding, padding + 2 * spacing);
+            ctx.lineTo(padding + 2 * spacing, canvas.height - padding);
+            ctx.lineTo(padding, padding + 2 * spacing);
+            ctx.closePath();
+            ctx.stroke();
+
+            // 2. Draw Move Validation Guidance Indicator Dots
+            if (selectedPiece !== null) {
+                for (let r = 0; r < boardSize; r++) {
+                    for (let c = 0; c < boardSize; c++) {
+                        if (isLegalMove(selectedPiece.r, selectedPiece.c, r, c, turn)) {
+                            let x = padding + c * spacing;
+                            let y = padding + r * spacing;
+                            ctx.fillStyle = "rgba(16, 185, 129, 0.25)"; 
+                            ctx.beginPath();
+                            ctx.arc(x, y, pieceRadius + 8, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                    }
+                }
+            }
+
+            // 3. Render Tokens
+            for (let r = 0; r < boardSize; r++) {
+                for (let c = 0; c < boardSize; c++) {
+                    let token = board[r][c];
+                    if (token !== null) {
+                        let x = padding + c * spacing;
+                        let y = padding + r * spacing;
+
+                        ctx.beginPath();
+                        ctx.arc(x, y, pieceRadius, 0, Math.PI * 2);
+
+                        if (token === 'T') {
+                            ctx.fillStyle = "var(--accent-tiger)";
+                            ctx.fill();
+                            ctx.fillStyle = "#ffffff";
+                            ctx.font = "bold 24px sans-serif";
+                            ctx.textAlign = "center";
+                            ctx.textBaseline = "middle";
+                            ctx.fillText("🐯", x, y);
+                        } else {
+                            ctx.fillStyle = "var(--accent-goat)";
+                            ctx.fill();
+                            ctx.fillStyle = "#ffffff";
+                            ctx.font = "bold 24px sans-serif";
+                            ctx.textAlign = "center";
+                            ctx.textBaseline = "middle";
+                            ctx.fillText("🐐", x, y);
+                        }
+
+                        // Target selection perimeter frame highlight anchor ring
+                        if (selectedPiece !== null && selectedPiece.r === r && selectedPiece.c === c) {
+                            ctx.strokeStyle = "var(--text-main)";
+                            ctx.lineWidth = 4;
+                            ctx.beginPath();
+                            ctx.arc(x, y, pieceRadius + 4, 0, Math.PI * 2);
+                            ctx.stroke();
+                        }
+                    }
+                }
+            }
+        }
+
+        function resetGameEngine() {
+            initializeBoardState();
+        }
+
+        // Trigger real-time layout updates when mode values switches dropdown profiles options channels
+        gameModeSelect.addEventListener('change', () => {
+            initializeBoardState();
+            triggerAICheckRouting();
+        });
+
+        canvas.addEventListener("mousedown", handleBoardInteraction);
+        initializeBoardState();
+    </script>
+</body>
+</html>
